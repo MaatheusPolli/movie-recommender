@@ -24,7 +24,9 @@ export class MovieController {
         this.setupEventListeners();
         this.setupModalListeners();
         const movies = await this.#movieService.getMovies();
-        this.#movieView.render(movies, true);
+        // Sem esperar o template, a lista podia ficar vazia na primeira carga
+        await this.#movieView.ready;
+        this.#movieView.render(movies, !this.#currentUser);
     }
 
     setupModalListeners() {
@@ -39,7 +41,12 @@ export class MovieController {
                 rating: Number(document.querySelector('#newMovieRating').value)
             };
             
-            await this.#movieService.addMovie(movieData);
+            try {
+                await this.#movieService.addMovie(movieData);
+            } catch (err) {
+                alert(err.message);
+                return;
+            }
             
             // Refresh UI
             const movies = await this.#movieService.getMovies();
@@ -57,11 +64,17 @@ export class MovieController {
             this.#currentUser = user;
             
             const movies = await this.#movieService.getMovies();
-            this.#movieView.render(movies, false);
+            this.#movieView.render(movies, !user);
+            if (!user) return;
             
             this.#movieView.onUserSelected(user);
             this.#events.dispatchRecommend({ user, movies })
         })
+
+        this.#events.onModelReset(async () => {
+            const movies = await this.#movieService.getMovies();
+            this.#movieView.render(movies, !this.#currentUser);
+        });
 
         this.#events.onRecommendationsReady(({ recommendations }) => {
             this.#movieView.render(recommendations, false);

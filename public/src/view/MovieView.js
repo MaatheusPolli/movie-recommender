@@ -5,10 +5,11 @@ export class MovieView extends View {
     #buttons;
     #movieTemplate;
     #onLikeMovie;
+    ready;
 
     constructor() {
         super();
-        this.init();
+        this.ready = this.init();
     }
 
     async init() {

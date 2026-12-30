@@ -4,6 +4,9 @@
     "description": "A movie recommendation system with TensorFlow.js and SQLite",
     "main": "index.js",
     "type": "module",
+    "engines": {
+        "node": ">=20"
+    },
     "scripts": {
         "start": "node server.js",
         "test": "vitest run",

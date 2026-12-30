@@ -1,4 +1,4 @@
-import { View } from './View.js';
+import { View, escapeHtml } from './View.js';
 
 export class UserView extends View {
     #userSelect = document.querySelector('#userSelect');
@@ -29,10 +29,11 @@ export class UserView extends View {
 
     renderUserOptions(users) {
         const options = users.map(user => {
-            return `<option value="${user.id}">${user.name}</option>`;
+            return `<option value="${user.id}">${escapeHtml(user.name)}</option>`;
         }).join('');
 
-        this.#userSelect.innerHTML += options;
+        // insertAdjacentHTML: recriar as opções (innerHTML +=) desfaria a seleção atual
+        this.#userSelect.insertAdjacentHTML('beforeend', options);
     }
 
     renderUserDetails(user) {
@@ -91,6 +92,7 @@ export class UserView extends View {
             } else {
                 this.#userAge.value = '';
                 this.#pastLikesList.innerHTML = '';
+                this.#onUserSelect?.(null);
             }
         });
     }

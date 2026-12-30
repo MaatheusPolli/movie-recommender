@@ -85,6 +85,30 @@ export default class Events {
         this.dispatch('EVALUATION', metrics);
     }
 
+    static onResetModel(callback) {
+        this.on('RESET_MODEL', callback);
+    }
+
+    static dispatchResetModel() {
+        this.dispatch('RESET_MODEL');
+    }
+
+    static onModelReset(callback) {
+        this.on('MODEL_RESET', callback);
+    }
+
+    static dispatchModelReset() {
+        this.dispatch('MODEL_RESET');
+    }
+
+    static onTrainingError(callback) {
+        this.on('TRAINING_ERROR', callback);
+    }
+
+    static dispatchTrainingError(data) {
+        this.dispatch('TRAINING_ERROR', data);
+    }
+
     static onTFVisorData(callback) {
         this.on('TF_VISOR_DATA', callback);
     }

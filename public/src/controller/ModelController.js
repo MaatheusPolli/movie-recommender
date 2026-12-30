@@ -35,9 +35,15 @@ export class ModelController {
     setupCallbacks() {
         this.#modelView.registerTrainModelCallback(this.handleTrainModel.bind(this));
         this.#modelView.registerRunRecommendationCallback(this.handleRunRecommendation.bind(this));
+        this.#modelView.registerResetModelCallback?.(() => this.#events.dispatchResetModel());
+        this.#events.onModelReset?.(() => {
+            this.#alreadyTrained = false;
+            this.#modelView.resetModelState();
+        });
 
         this.#events.onUserSelected((user) => {
             this.#currentUser = user;
+            if (!user) return this.#modelView.disableRecommendButton();
             if (!this.#alreadyTrained) return
             this.#modelView.enableRecommendButton();
         });
@@ -54,6 +60,9 @@ export class ModelController {
                 return this.refreshUsersLikeData(...data);
             }
         );
+        this.#events.onTrainingError?.(({ message }) => {
+            this.#modelView.renderTrainingError(message);
+        });
         this.#events.onProgressUpdate(
             (progress) => {
                 this.handleTrainingProgressUpdate(progress);

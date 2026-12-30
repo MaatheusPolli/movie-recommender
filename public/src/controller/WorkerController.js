@@ -29,6 +29,11 @@ export class WorkerController {
             this.#alreadyTrained = true;
         });
 
+        this.#events.onResetModel(() => {
+            this.#alreadyTrained = false;
+            this.#worker.postMessage({ action: workerEvents.resetModel });
+        });
+
         this.#events.onRecommend((data) => {
             if (!this.#alreadyTrained) return
 
@@ -43,6 +48,7 @@ export class WorkerController {
             workerEvents.tfVisLogs,
             workerEvents.trainingComplete,
             workerEvents.evaluation,
+            workerEvents.modelReset,
         ]
         this.#worker.onmessage = (event) => {
             if (!eventsToIgnoreLogs.includes(event.data.type))
@@ -58,6 +64,14 @@ export class WorkerController {
 
             if (event.data.type === workerEvents.trainingComplete) {
                 this.#events.dispatchTrainingComplete(event.data);
+            }
+
+            if (event.data.type === workerEvents.modelReset) {
+                this.#events.dispatchModelReset();
+            }
+
+            if (event.data.type === workerEvents.trainingError) {
+                this.#events.dispatchTrainingError(event.data);
             }
 
             // Handle tfvis data from the worker for initial visualization

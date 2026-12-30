@@ -10,7 +10,7 @@ Sistema full-stack de recomendação de filmes. A API persiste usuários, filmes
 - Recomendações top-N que não repetem filmes já curtidos.
 - Histórico persistente de treinos (amostras, acurácia e perda).
 - Avaliação leave-one-out com `precision@5` e baseline de popularidade.
-- Cache do modelo no IndexedDB, invalidado quando os dados mudam.
+- Cache do modelo no IndexedDB, invalidado quando os dados mudam; o botão Reset apaga o modelo salvo.
 
 ## Requisitos e execução
 
@@ -51,6 +51,14 @@ Para avaliar, a última curtida de cada usuário com duas ou mais curtidas é re
 | Popularidade | 5,7% |
 
 Esse resultado é apenas indicativo: há poucos usuários de teste e pesos iniciais aleatórios, portanto o valor pode variar entre treinos.
+
+Com o MovieLens importado (9.600 pares, 80 usuários de teste), dois treinos deram precision@5 de 0,8% e 1,5% no MLP, contra 0,3% e 0,5% na popularidade. Com um item retido por usuário, o máximo possível é 20%.
+
+## Limitações
+
+- O treino com o subconjunto MovieLens (100 épocas) levou quase 5 minutos no navegador usado na validação; a base de demonstração é bem menor.
+- O MovieLens não informa diretores, então essa feature não contribui nesse dataset.
+- TensorFlow.js, tfjs-vis e Bootstrap são carregados de CDN: a interface precisa de internet.
 
 ## API
 

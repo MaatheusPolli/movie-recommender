@@ -1,3 +1,8 @@
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+// Nomes de filmes e usuários vêm do banco: nunca entram no HTML sem escape
+export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
 export class View {
     constructor() {
         this.loadTemplate = this.loadTemplate.bind(this);
@@ -9,10 +14,9 @@ export class View {
     }
 
     replaceTemplate(template, data) {
-        let result = template;
-        for (const [key, value] of Object.entries(data)) {
-            result = result.replace(new RegExp(`{{${key}}}`, 'g'), value);
-        }
-        return result;
+        // Passagem única: um valor com "{{...}}" ou "$" não é reinterpretado
+        return template.replace(/{{(\w+)}}/g, (marker, key) =>
+            Object.hasOwn(data, key) ? escapeHtml(data[key]) : marker
+        );
     }
 }

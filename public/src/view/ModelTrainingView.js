@@ -1,10 +1,12 @@
-import { View } from './View.js';
+import { View, escapeHtml } from './View.js';
 
 export class ModelView extends View {
     #trainModelBtn = document.querySelector('#trainModelBtn');
     #runRecommendationBtn = document.querySelector('#runRecommendationBtn');
     #allUsersLikesList = document.querySelector('#allUsersLikesList');
     #progressBar = document.querySelector('.progress-bar');
+    #resetModelBtn = document.querySelector('#resetModelBtn');
+    #onResetModel;
     #onTrainModel;
     #onRunRecommendation;
 
@@ -24,6 +26,10 @@ export class ModelView extends View {
 
         this.#runRecommendationBtn.addEventListener('click', () => {
             if (this.#onRunRecommendation) this.#onRunRecommendation();
+        });
+
+        this.#resetModelBtn.addEventListener('click', () => {
+            if (this.#onResetModel) this.#onResetModel();
         });
 
         document.querySelector('#likesDiv').addEventListener('click', () => {
@@ -47,7 +53,32 @@ export class ModelView extends View {
         this.#onRunRecommendation = callback;
     }
 
+    registerResetModelCallback(callback) {
+        this.#onResetModel = callback;
+    }
+
+    resetModelState() {
+        this.#progressBar.style.width = '0%';
+        this.#progressBar.innerText = '0%';
+        this.#trainModelBtn.innerHTML = '<i class="bi bi-cpu"></i> Train Model';
+        this.#trainModelBtn.classList.replace('btn-success', 'btn-primary');
+        this.#runRecommendationBtn.disabled = true;
+        const evaluation = document.querySelector('#evaluationResult');
+        if (evaluation) evaluation.innerHTML = '<span class="text-muted">Modelo removido. Treine novamente.</span>';
+    }
+
+    renderTrainingError(message) {
+        this.#trainModelBtn.disabled = false;
+        this.#resetModelBtn.disabled = false;
+        const el = document.querySelector('#evaluationResult');
+        if (el) el.innerHTML = `<span class="text-danger">Falha no modelo: ${escapeHtml(message)}</span>`;
+    }
+
     updateTrainingProgress({ progress }) {
+        // Evita reset ou novo treino enquanto o Worker está treinando
+        const training = progress < 100;
+        this.#trainModelBtn.disabled = training;
+        this.#resetModelBtn.disabled = training;
         this.#progressBar.style.width = `${progress}%`;
         this.#progressBar.innerText = `${progress}%`;
         
@@ -92,12 +123,16 @@ export class ModelView extends View {
         this.#runRecommendationBtn.disabled = false;
     }
 
+    disableRecommendButton() {
+        this.#runRecommendationBtn.disabled = true;
+    }
+
     renderAllUsersLikes(users) {
         const html = users.map(user => `
             <div class="user-data mb-2 p-2 border rounded">
-                <strong>${user.name} (Age: ${user.age})</strong>
+                <strong>${escapeHtml(user.name)} (Age: ${user.age})</strong>
                 <ul class="mb-0">
-                    ${(user.likes || []).map(m => `<li>${m.name} (${m.genre})</li>`).join('')}
+                    ${(user.likes || []).map(m => `<li>${escapeHtml(m.name)} (${escapeHtml(m.genre)})</li>`).join('')}
                 </ul>
             </div>
         `).join('');

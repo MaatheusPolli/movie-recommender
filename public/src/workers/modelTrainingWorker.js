@@ -6,8 +6,10 @@ import {
     splitLeaveOneOut,
     popularityRanking,
     precisionAtK,
+    oneHotArray,
     datasetSignature,
 } from './featureUtils.js';
+import { createQueue } from './queue.js';
 
 let _globalCtx = {};
 let _model = null;
@@ -33,7 +35,7 @@ function toArray(fn) {
 }
 
 const oneHotWeighted = (index, length, weight) =>
-    tf.oneHot(index, length).cast('float32').mul(weight);
+    tf.tensor1d(oneHotArray(index, length, weight));
 
 function encodeMovie(movie, context) {
     const rating = tf.tensor1d([
@@ -61,6 +63,18 @@ function encodeMovie(movie, context) {
     );
 
     return tf.concat1d([rating, year, age, genre, director]);
+}
+
+// Cada filme é codificado uma única vez: ler tensor da GPU para cada par usuário × filme é lento
+const movieVectors = new WeakMap();
+
+function movieVector(movie, context) {
+    let cached = movieVectors.get(movie);
+    if (cached?.context !== context) {
+        cached = { context, vector: toArray(() => encodeMovie(movie, context)) };
+        movieVectors.set(movie, cached);
+    }
+    return cached.vector;
 }
 
 function encodeUser(user, context) {
@@ -96,13 +110,11 @@ function createTrainingData(context) {
     usersWithLikes.forEach(user => {
         const userVector = toArray(() => encodeUser(user, context));
         context.movies.forEach(movie => {
-            const movieVector = toArray(() => encodeMovie(movie, context));
-
             const label = user.likes.some(
                 like => like.id === movie.id || like.name === movie.name
             ) ? 1 : 0;
 
-            inputs.push([...userVector, ...movieVector]);
+            inputs.push([...userVector, ...movieVector(movie, context)]);
             labels.push(label);
         });
     });
@@ -179,7 +191,7 @@ async function loadSavedModel(signature) {
 function scoreMovies(model, context, user, movies) {
     if (movies.length === 0) return [];
     const userVec = toArray(() => encodeUser(user, context));
-    const rows = movies.map(movie => [...userVec, ...toArray(() => encodeMovie(movie, context))]);
+    const rows = movies.map(movie => [...userVec, ...movieVector(movie, context)]);
     const scores = tf.tidy(() =>
         model.predict(tf.tensor2d(rows, [rows.length, context.dimentions * 2])).reshape([-1])
     );
@@ -272,17 +284,11 @@ function recommend({ user, movies }) {
     const likedIds = new Set((user.likes || []).map(l => l.id));
     const candidates = (movies || context.movies).filter(m => !likedIds.has(m.id));
 
-    const scoredMovies = [];
-    const unscored = [];
-    candidates.forEach(movie => {
-        try {
-            toArray(() => encodeMovie(movie, context)); // valida que o contexto conhece o filme
-            scoredMovies.push(movie);
-        } catch (e) {
-            // Filme que o contexto não conhece (ex: gênero/diretor novo) fica com score 0
-            unscored.push({ ...movie, score: 0 });
-        }
-    });
+    // Filme com gênero/diretor que o modelo não conhece fica com score 0
+    const known = (movie) => Object.hasOwn(context.genresIndex, movie.genre)
+        && Object.hasOwn(context.directorsIndex, movie.director);
+    const scoredMovies = candidates.filter(known);
+    const unscored = candidates.filter(m => !known(m)).map(m => ({ ...m, score: 0 }));
 
     const scores = scoreMovies(_model, context, user, scoredMovies);
     const recommendations = scoredMovies
@@ -297,12 +303,30 @@ function recommend({ user, movies }) {
     });
 }
 
+// Descarta o modelo em memória e o salvo no IndexedDB
+async function resetModel() {
+    if (_model) _model.dispose();
+    _model = null;
+    try {
+        await tf.io.removeModel(MODEL_URL);
+    } catch (e) {
+        // Não havia modelo salvo
+    }
+    postMessage({ type: workerEvents.modelReset });
+}
+
 const handlers = {
     [workerEvents.trainModel]: trainModel,
     [workerEvents.recommend]: recommend,
+    [workerEvents.resetModel]: resetModel,
 };
+
+const enqueue = createQueue((err) => {
+    console.error(err);
+    postMessage({ type: workerEvents.trainingError, message: err.message });
+});
 
 self.onmessage = e => {
     const { action, ...data } = e.data;
-    if (handlers[action]) handlers[action](data);
+    if (handlers[action]) enqueue(() => handlers[action](data));
 };

@@ -3,6 +3,11 @@
 // 🔢 Normaliza valores contínuos para a faixa 0–1
 export const normalize = (value, min, max) => (value - min) / ((max - min) || 1);
 
+// One-hot ponderado. Funciona com uma única categoria (tf.oneHot exige 2+);
+// índice desconhecido (gênero/diretor criado após o treino) vira vetor zerado.
+export const oneHotArray = (index, length, weight) =>
+    Array.from({ length }, (_, i) => (i === index ? weight : 0));
+
 export function makeContext(movies, users) {
     const ages = users.map(u => u.age);
     const ratings = movies.map(m => m.rating);

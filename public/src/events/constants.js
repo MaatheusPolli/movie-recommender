@@ -7,4 +7,7 @@ export const workerEvents = {
     tfVisData: 'TF_VIS_DATA',
     tfVisLogs: 'TF_VIS_LOGS',
     evaluation: 'EVALUATION',
+    resetModel: 'RESET_MODEL',
+    modelReset: 'MODEL_RESET',
+    trainingError: 'TRAINING_ERROR',
 };

@@ -19,7 +19,9 @@ export class UserService {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(user)
         });
-        return await response.json();
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Falha ao cadastrar usuário');
+        return data;
     }
 
     async addLike(userId, movieId) {

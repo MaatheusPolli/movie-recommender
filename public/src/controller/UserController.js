@@ -37,7 +37,13 @@ export class UserController {
             const name = document.querySelector('#newUserName').value;
             const age = Number(document.querySelector('#newUserAge').value);
             
-            const newUser = await this.#userService.addUser({ name, age });
+            let newUser;
+            try {
+                newUser = await this.#userService.addUser({ name, age });
+            } catch (err) {
+                alert(err.message);
+                return;
+            }
             
             // Refresh UI
             const users = await this.#userService.getUsers();
@@ -65,16 +71,18 @@ export class UserController {
     }
 
     async handleUserSelect(userId) {
+        if (!userId) return this.#events.dispatchUserSelected(null);
         const user = await this.#userService.getUserById(userId);
         this.#events.dispatchUserSelected(user);
         return this.displayUserDetails(user);
     }
 
     async handleLikeAdded({ user, movie }) {
+        const alreadyLiked = (await this.#userService.getUserById(user.id)).likes.some(l => l.id === movie.id);
         await this.#userService.addLike(user.id, movie.id);
         
-        const updatedUser = await this.#userService.getUserById(user.id);
-        this.#userView.addPastLike(movie);
+        // A API é idempotente; a lista da tela também não pode duplicar
+        if (!alreadyLiked) this.#userView.addPastLike(movie);
         this.#events.dispatchUsersUpdated({ users: await this.#userService.getUsers() });
     }
 
